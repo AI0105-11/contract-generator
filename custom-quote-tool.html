@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客製化報價單工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); background: var(--color-background-secondary, #f5f5f5); min-height: 100vh; padding: 1.5rem; }
+
+  /* ── Layout ── */
+  .container { max-width: 680px; margin: 0 auto; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .tab { padding: 8px 18px; border-radius: var(--border-radius-md, 8px); border: 0.5px solid var(--color-border-secondary, #ccc); background: transparent; font-size: 14px; cursor: pointer; color: var(--color-text-secondary, #666); transition: all 0.15s; }
+  .tab.active { background: var(--color-background-primary, #fff); color: var(--color-text-primary, #111); border-color: var(--color-border-primary, #999); font-weight: 500; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Cards ── */
+  .card { background: var(--color-background-primary, #fff); border: 0.5px solid var(--color-border-tertiary, #e5e5e5); border-radius: var(--border-radius-lg, 12px); padding: 1rem 1.25rem; margin-bottom: 12px; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .card-title { font-size: 15px; font-weight: 500; }
+
+  /* ── Item Cards ── */
+  .item-card { border: 0.5px solid var(--color-border-tertiary, #e5e5e5); border-radius: var(--border-radius-md, 8px); padding: 12px; margin-bottom: 10px; background: #fafafa; }
+  .item-card:last-child { margin-bottom: 0; }
+  .item-row-1 { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .item-index { font-size: 12px; color: var(--color-text-secondary, #999); width: 22px; flex-shrink: 0; text-align: center; }
+  .item-row-1 input.item-name { flex: 1; font-weight: 500; }
+  .item-row-1 select { width: auto; padding: 6px 8px; flex-shrink: 0; }
+  .item-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .btn-icon { width: 28px; height: 28px; border-radius: 6px; border: 0.5px solid var(--color-border-tertiary, #e5e5e5); background: white; cursor: pointer; font-size: 13px; color: var(--color-text-secondary, #666); display: flex; align-items: center; justify-content: center; padding: 0; transition: all 0.15s; }
+  .btn-icon:hover { background: #f5f5f5; }
+  .btn-icon.danger:hover { color: #dc2626; border-color: #fca5a5; background: #fef2f2; }
+  .item-row-2 { margin-left: 28px; }
+  .item-row-3 { margin-left: 28px; display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .item-field { display: flex; align-items: center; gap: 6px; }
+  .item-field label { margin: 0; font-size: 12px; white-space: nowrap; }
+  .item-field input { width: 90px; padding: 6px 8px; font-size: 13px; }
+  .item-subtotal { margin-left: auto; text-align: right; }
+  .item-subtotal-label { font-size: 11px; color: var(--color-text-secondary, #999); }
+  .item-subtotal-amount { font-size: 15px; font-weight: 500; }
+
+  /* ── Empty State ── */
+  .empty-state { text-align: center; padding: 28px 16px; color: var(--color-text-secondary, #999); font-size: 13px; border: 1px dashed var(--color-border-tertiary, #e5e5e5); border-radius: var(--border-radius-md, 8px); background: #fafafa; }
+
+  /* ── Total Bar ── */
+  .total-bar { background: var(--color-background-primary, #fff); border: 0.5px solid var(--color-border-tertiary, #e5e5e5); border-radius: var(--border-radius-lg, 12px); padding: 1rem 1.25rem; margin: 1rem 0; }
+  .total-row { display: flex; justify-content: space-between; align-items: center; }
+  .total-label { font-size: 14px; color: var(--color-text-secondary, #666); }
+  .total-sub { font-size: 12px; color: var(--color-text-secondary, #666); margin-top: 2px; }
+  .total-amount { font-size: 22px; font-weight: 500; }
+  .total-breakdown { margin-top: 8px; padding-top: 8px; border-top: 0.5px solid var(--color-border-tertiary, #e5e5e5); display: flex; gap: 16px; flex-wrap: wrap; }
+  .total-breakdown-item { font-size: 12px; color: var(--color-text-secondary, #666); }
+  .total-breakdown-item span { font-weight: 500; color: var(--color-text-primary, #111); }
+
+  /* ── Buttons ── */
+  .btn { padding: 9px 20px; border-radius: var(--border-radius-md, 8px); border: 0.5px solid var(--color-border-secondary, #ccc); background: transparent; font-size: 14px; cursor: pointer; color: var(--color-text-primary, #111); transition: all 0.15s; }
+  .btn:hover { background: var(--color-background-secondary, #f5f5f5); }
+  .btn-primary { background: var(--color-text-primary, #111); color: var(--color-background-primary, #fff); border-color: var(--color-text-primary, #111); }
+  .btn-primary:hover { opacity: 0.88; background: var(--color-text-primary, #111); }
+  .btn-sm { padding: 6px 14px; font-size: 13px; }
+  .btn-danger { border-color: #fca5a5; color: #dc2626; }
+  .btn-danger:hover { background: #fef2f2; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* ── Form ── */
+  .section-title { font-size: 13px; font-weight: 500; color: var(--color-text-secondary, #666); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 10px; }
+  .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .input-row.full { grid-template-columns: 1fr; }
+  label { font-size: 13px; color: var(--color-text-secondary, #666); display: block; margin-bottom: 4px; }
+  input, select, textarea { width: 100%; border-radius: var(--border-radius-md, 8px); border: 0.5px solid var(--color-border-secondary, #ccc); background: var(--color-background-primary, #fff); color: var(--color-text-primary, #111); font-size: 14px; padding: 7px 10px; font-family: inherit; outline: none; transition: border-color 0.15s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--color-border-info, #3b82f6); }
+  textarea { resize: vertical; height: 70px; }
+
+  /* ── Toast ── */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--color-text-primary, #111); color: var(--color-background-primary, #fff); font-size: 13px; padding: 10px 20px; border-radius: 99px; opacity: 0; transition: all 0.25s; pointer-events: none; z-index: 999; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* ── Misc ── */
+  .divider { border: none; border-top: 0.5px solid var(--color-border-tertiary, #e5e5e5); margin: 1rem 0; }
+
+  /* ── Print ── */
+  @media print {
+    body { background: white; padding: 0; }
+    .tabs, .btn-row, .no-print { display: none !important; }
+    .page { display: none !important; }
+    #page-client.print-active { display: block !important; }
+    .card { border: 0.5px solid #ddd; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="tabs no-print">
+  <button class="tab active" onclick="switchTab('config')">編輯報價</button>
+  <button class="tab" onclick="switchTab('client')">報價單預覽</button>
+</div>
+
+<!-- ═══ Page 1: Config ═══ -->
+<div class="page active" id="page-config">
+
+  <!-- Provider Info (甲方) -->
+  <div class="card">
+    <div class="section-title" style="margin-bottom:12px;">服務提供方資訊（甲方）</div>
+    <div class="input-row">
+      <div><label>公司 / 工作室名稱</label><input id="provider-name" type="text" placeholder="例：好站設計工作室" /></div>
+      <div><label>聯絡人</label><input id="provider-contact" type="text" placeholder="例：陳小華" /></div>
+    </div>
+    <div class="input-row">
+      <div><label>電話 / LINE</label><input id="provider-phone" type="text" placeholder="例：0912-345-678" /></div>
+      <div><label>Email</label><input id="provider-email" type="text" placeholder="例：hello@studio.com" /></div>
+    </div>
+  </div>
+
+  <!-- Client Info (乙方) -->
+  <div class="card">
+    <div class="section-title" style="margin-bottom:12px;">客戶與專案資訊（乙方）</div>
+    <div class="input-row">
+      <div><label>客戶姓名</label><input id="client-name" type="text" placeholder="例：王小明" /></div>
+      <div><label>公司名稱（選填）</label><input id="client-company" type="text" placeholder="例：XX 有限公司" /></div>
+    </div>
+    <div class="input-row">
+      <div><label>客戶 Email（選填）</label><input id="client-email" type="text" placeholder="例：client@company.com" /></div>
+      <div><label>客戶電話（選填）</label><input id="client-phone" type="text" placeholder="例：0912-000-000" /></div>
+    </div>
+    <div class="input-row">
+      <div><label>專案名稱</label><input id="project-name" type="text" placeholder="例：官方形象網站" /></div>
+      <div><label>報價日期</label><input id="quote-date" type="date" /></div>
+    </div>
+    <div class="input-row">
+      <div><label>報價有效期限</label><input id="quote-expiry" type="date" /></div>
+      <div><label>預估完成日期（選填）</label><input id="project-deadline" type="date" /></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Custom Items -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">報價項目</span>
+      <button class="btn btn-primary btn-sm" onclick="addItem()">+ 新增項目</button>
+    </div>
+    <div id="items-container"></div>
+  </div>
+
+  <!-- Notes -->
+  <div class="card">
+    <div class="section-title" style="margin-bottom:8px;">備註 / 特殊需求</div>
+    <textarea id="notes" placeholder="例：付款條件（簽約後支付 50%、驗收後支付 50%）、合約有效期、特殊說明..."></textarea>
+  </div>
+
+  <!-- Total -->
+  <div class="total-bar">
+    <div class="total-row">
+      <div>
+        <div class="total-label">首年總計</div>
+        <div class="total-sub">一次性 + 月費 × 12 + 年費</div>
+      </div>
+      <div class="total-amount" id="total-display">$0</div>
+    </div>
+    <div class="total-breakdown" id="total-breakdown"></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="goToClient()">預覽報價單 →</button>
+    <button class="btn btn-danger" onclick="resetAll()" style="margin-left:auto;">重設</button>
+  </div>
+</div>
+
+<!-- ═══ Page 2: Client Quote ═══ -->
+<div class="page" id="page-client">
+  <div class="card" style="max-width:600px;margin:0 auto;">
+
+    <!-- Header -->
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem;gap:12px;">
+      <div>
+        <div style="font-size:11px;color:var(--color-text-secondary, #666);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:4px;">報 價 單</div>
+        <div style="font-size:20px;font-weight:500;" id="c-project"></div>
+      </div>
+      <div style="text-align:right;">
+        <div id="c-provider-name" style="font-size:14px;font-weight:500;"></div>
+        <div id="c-provider-contact" style="font-size:12px;color:var(--color-text-secondary, #666);margin-top:2px;"></div>
+      </div>
+    </div>
+
+    <!-- Meta -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1rem;">
+      <div style="background:#f5f5f5;border-radius:8px;padding:10px 14px;">
+        <div style="font-size:12px;color:var(--color-text-secondary, #666);">客戶</div>
+        <div style="font-size:14px;font-weight:500;" id="c-client"></div>
+        <div style="font-size:12px;color:var(--color-text-secondary, #666);margin-top:2px;" id="c-client-contact"></div>
+      </div>
+      <div style="background:#f5f5f5;border-radius:8px;padding:10px 14px;">
+        <div style="font-size:12px;color:var(--color-text-secondary, #666);">報價日期</div>
+        <div style="font-size:14px;font-weight:500;" id="c-date"></div>
+        <div style="font-size:12px;color:var(--color-text-secondary, #666);margin-top:4px;">有效期限 <span id="c-expiry" style="font-weight:500;color:var(--color-text-primary, #111);"></span></div>
+      </div>
+    </div>
+
+    <!-- Items Table -->
+    <table style="width:100%;font-size:14px;border-collapse:collapse;" id="c-table"></table>
+
+    <!-- Summary -->
+    <hr class="divider">
+    <div id="c-summary"></div>
+
+    <!-- Notes -->
+    <div id="c-notes-block" style="display:none;margin-top:1rem;padding:10px 14px;background:#f5f5f5;border-radius:8px;">
+      <div style="font-size:12px;color:var(--color-text-secondary, #666);margin-bottom:4px;">備註</div>
+      <div style="font-size:13px;white-space:pre-wrap;" id="c-notes"></div>
+    </div>
+
+    <!-- Footer -->
+    <div style="margin-top:1rem;padding-top:1rem;border-top:0.5px solid #e5e5e5;">
+      <div style="font-size:11px;color:var(--color-text-secondary, #666);line-height:1.6;">
+        本報價單有效期限請見上方說明。實際費用以雙方簽署之合約為準，年費項目於每年到期前另行通知續約。
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row" style="margin-top:1rem;max-width:600px;margin-left:auto;margin-right:auto;">
+    <button class="btn" onclick="switchTab('config')">← 返回編輯</button>
+    <button class="btn" onclick="copyQuoteText()">複製文字版</button>
+    <button class="btn btn-primary" onclick="printPage()" style="margin-left:auto;">列印 / 儲存 PDF</button>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ─────────────────────────────────────
+let items = [];
+let nextId = 1;
+
+const typeLabels = {
+  'one-time': '一次性',
+  'monthly':  '月費',
+  'annual':   '年費'
+};
+const typeStyles = {
+  'one-time': { bg: '#fffbeb', color: '#d97706' },
+  'monthly':  { bg: '#f5f3ff', color: '#7c3aed' },
+  'annual':   { bg: '#eff6ff', color: '#3b82f6' }
+};
+
+// ── Item Management ───────────────────────────
+function addItem(preset = {}) {
+  const item = {
+    id: nextId++,
+    name: preset.name || '',
+    desc: preset.desc || '',
+    qty: preset.qty != null ? preset.qty : 1,
+    unitPrice: preset.unitPrice != null ? preset.unitPrice : 0,
+    type: preset.type || 'one-time'
+  };
+  items.push(item);
+  renderItems();
+  updateTotal();
+  setTimeout(() => {
+    const el = document.getElementById('item-name-' + item.id);
+    if (el) el.focus();
+  }, 30);
+}
+
+function deleteItem(id) {
+  items = items.filter(i => i.id !== id);
+  renderItems();
+  updateTotal();
+}
+
+function moveItem(id, dir) {
+  const idx = items.findIndex(i => i.id === id);
+  if (idx < 0) return;
+  const newIdx = idx + dir;
+  if (newIdx < 0 || newIdx >= items.length) return;
+  [items[idx], items[newIdx]] = [items[newIdx], items[idx]];
+  renderItems();
+}
+
+function updateItem(id, field, value) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  if (field === 'qty' || field === 'unitPrice') {
+    item[field] = parseFloat(value) || 0;
+    const sub = item.qty * item.unitPrice;
+    const subEl = document.getElementById('subtotal-' + id);
+    if (subEl) subEl.textContent = '$' + sub.toLocaleString();
+  } else {
+    item[field] = value;
+  }
+  updateTotal();
+}
+
+function renderItems() {
+  const container = document.getElementById('items-container');
+  if (items.length === 0) {
+    container.innerHTML = '<div class="empty-state">尚未新增任何項目<br>點擊上方「+ 新增項目」開始建立報價</div>';
+    return;
+  }
+  container.innerHTML = items.map((it, idx) => {
+    const sub = it.qty * it.unitPrice;
+    const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return `
+      <div class="item-card">
+        <div class="item-row-1">
+          <div class="item-index">${idx + 1}</div>
+          <input id="item-name-${it.id}" class="item-name" type="text" placeholder="項目名稱" value="${esc(it.name)}" oninput="updateItem(${it.id},'name',this.value)" />
+          <select onchange="updateItem(${it.id},'type',this.value)">
+            <option value="one-time" ${it.type==='one-time'?'selected':''}>一次性</option>
+            <option value="monthly"  ${it.type==='monthly'?'selected':''}>月費</option>
+            <option value="annual"   ${it.type==='annual'?'selected':''}>年費</option>
+          </select>
+          <div class="item-actions">
+            <button class="btn-icon" onclick="moveItem(${it.id},-1)" ${idx===0?'disabled style="opacity:0.3;cursor:not-allowed;"':''} title="上移">↑</button>
+            <button class="btn-icon" onclick="moveItem(${it.id},1)" ${idx===items.length-1?'disabled style="opacity:0.3;cursor:not-allowed;"':''} title="下移">↓</button>
+            <button class="btn-icon danger" onclick="deleteItem(${it.id})" title="刪除">×</button>
+          </div>
+        </div>
+        <div class="item-row-2">
+          <input type="text" placeholder="說明 / 備註（選填）" value="${esc(it.desc)}" oninput="updateItem(${it.id},'desc',this.value)" style="font-size:13px;" />
+        </div>
+        <div class="item-row-3">
+          <div class="item-field"><label>數量</label><input type="number" min="0" step="0.5" value="${it.qty}" oninput="updateItem(${it.id},'qty',this.value)" /></div>
+          <div class="item-field"><label>單價 $</label><input type="number" min="0" step="1" value="${it.unitPrice}" oninput="updateItem(${it.id},'unitPrice',this.value)" /></div>
+          <div class="item-subtotal">
+            <div class="item-subtotal-label">小計</div>
+            <div class="item-subtotal-amount" id="subtotal-${it.id}">$${sub.toLocaleString()}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ── Calculation ───────────────────────────────
+function calcTotals() {
+  let oneTime = 0, monthly = 0, annual = 0;
+  items.forEach(it => {
+    const sub = it.qty * it.unitPrice;
+    if (it.type === 'one-time') oneTime += sub;
+    else if (it.type === 'monthly') monthly += sub;
+    else if (it.type === 'annual') annual += sub;
+  });
+  return { oneTime, monthly, annual, firstYear: oneTime + monthly * 12 + annual };
+}
+
+function updateTotal() {
+  const { oneTime, monthly, annual, firstYear } = calcTotals();
+  document.getElementById('total-display').textContent = '$' + firstYear.toLocaleString();
+
+  const bd = document.getElementById('total-breakdown');
+  const parts = [];
+  if (oneTime > 0) parts.push(`<div class="total-breakdown-item">一次性 <span>$${oneTime.toLocaleString()}</span></div>`);
+  if (monthly > 0) parts.push(`<div class="total-breakdown-item">月費 <span>$${monthly.toLocaleString()}</span> × 12</div>`);
+  if (annual > 0)  parts.push(`<div class="total-breakdown-item">年費 <span>$${annual.toLocaleString()}</span></div>`);
+  bd.innerHTML = parts.join('');
+}
+
+// ── Helpers ───────────────────────────────────
+function fmtDate(val) {
+  if (!val) return '';
+  const d = new Date(val + 'T00:00:00');
+  return d.getFullYear() + ' 年 ' + (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日';
+}
+
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const tabMap = { config: 0, client: 1 };
+  document.querySelectorAll('.tab')[tabMap[tab]].classList.add('active');
+  document.getElementById('page-' + tab).classList.add('active');
+  if (tab === 'client') renderClient();
+}
+
+function goToClient() { switchTab('client'); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Render Client Quote ───────────────────────
+function renderClient() {
+  const name        = document.getElementById('client-name').value || '（未填）';
+  const company     = document.getElementById('client-company').value;
+  const clientEmail = document.getElementById('client-email').value;
+  const clientPhone = document.getElementById('client-phone').value;
+  const project     = document.getElementById('project-name').value || '報價專案';
+  const date        = fmtDate(document.getElementById('quote-date').value) || fmtDate(today());
+  const expiry      = fmtDate(document.getElementById('quote-expiry').value);
+  const notes       = document.getElementById('notes').value;
+
+  const providerName    = document.getElementById('provider-name').value;
+  const providerContact = document.getElementById('provider-contact').value;
+  const providerPhone   = document.getElementById('provider-phone').value;
+  const providerEmail   = document.getElementById('provider-email').value;
+
+  document.getElementById('c-project').textContent = project;
+  document.getElementById('c-date').textContent = date;
+  document.getElementById('c-expiry').textContent = expiry || '（未設定）';
+  document.getElementById('c-client').textContent = name + (company ? '　' + company : '');
+
+  const contactParts = [clientEmail, clientPhone].filter(Boolean);
+  document.getElementById('c-client-contact').textContent = contactParts.join('　');
+
+  document.getElementById('c-provider-name').textContent = providerName || '（服務提供方）';
+  const pcParts = [providerContact, providerPhone || providerEmail].filter(Boolean);
+  document.getElementById('c-provider-contact').textContent = pcParts.join('　');
+
+  // Build items table
+  const thStyle = 'font-size:12px;color:var(--color-text-secondary, #666);padding:6px 4px;border-bottom:0.5px solid #e5e5e5;font-weight:normal;';
+  let rows = `<tr>
+      <td style="${thStyle}">項目</td>
+      <td style="${thStyle}text-align:center;">數量</td>
+      <td style="${thStyle}text-align:right;">單價</td>
+      <td style="${thStyle}text-align:right;">小計</td>
+      <td style="${thStyle}text-align:center;">類型</td>
+    </tr>`;
+
+  if (items.length === 0) {
+    rows += `<tr><td colspan="5" style="padding:20px 0;text-align:center;color:var(--color-text-secondary, #666);font-size:13px;">尚無報價項目</td></tr>`;
+  } else {
+    items.forEach(it => {
+      const sub = it.qty * it.unitPrice;
+      const ts = typeStyles[it.type];
+      const tag = `<span style="font-size:11px;background:${ts.bg};color:${ts.color};border-radius:4px;padding:1px 6px;white-space:nowrap;">${typeLabels[it.type]}</span>`;
+      rows += `<tr style="border-bottom:0.5px solid #e5e5e5;">
+        <td style="padding:9px 4px 9px 0;font-size:14px;vertical-align:top;">
+          ${esc(it.name) || '<span style="color:#999;">（未命名）</span>'}
+          ${it.desc ? `<div style="font-size:12px;color:var(--color-text-secondary, #666);margin-top:2px;">${esc(it.desc)}</div>` : ''}
+        </td>
+        <td style="padding:9px 4px;font-size:13px;text-align:center;vertical-align:top;">${it.qty}</td>
+        <td style="padding:9px 4px;font-size:13px;text-align:right;vertical-align:top;">$${it.unitPrice.toLocaleString()}</td>
+        <td style="padding:9px 4px;font-size:14px;font-weight:500;text-align:right;vertical-align:top;">$${sub.toLocaleString()}</td>
+        <td style="padding:9px 0 9px 4px;text-align:center;vertical-align:top;">${tag}</td>
+      </tr>`;
+    });
+  }
+  document.getElementById('c-table').innerHTML = rows;
+
+  // Summary
+  const { oneTime, monthly, annual, firstYear } = calcTotals();
+  let summaryHtml = '';
+  const lines = [];
+  if (oneTime > 0) lines.push(`<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--color-text-secondary, #666);"><span>一次性費用</span><span>$${oneTime.toLocaleString()}</span></div>`);
+  if (monthly > 0) lines.push(`<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--color-text-secondary, #666);"><span>月費（每月）</span><span>$${monthly.toLocaleString()} <span style="font-size:11px;">／月</span></span></div>`);
+  if (annual > 0)  lines.push(`<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--color-text-secondary, #666);"><span>年費（每年）</span><span>$${annual.toLocaleString()} <span style="font-size:11px;">／年</span></span></div>`);
+
+  if (lines.length > 0) {
+    summaryHtml = `<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px;">${lines.join('')}</div>`;
+  }
+  summaryHtml += `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-top:8px;border-top:0.5px solid #e5e5e5;">
+      <div>
+        <div style="font-size:14px;font-weight:500;">首年總計</div>
+        ${(monthly > 0 || (oneTime > 0 && annual > 0)) ? '<div style="font-size:11px;color:var(--color-text-secondary, #666);margin-top:2px;">一次性 + 月費 × 12 + 年費</div>' : ''}
+      </div>
+      <div style="font-size:22px;font-weight:500;">$${firstYear.toLocaleString()}</div>
+    </div>
+  `;
+  document.getElementById('c-summary').innerHTML = summaryHtml;
+
+  // Notes
+  const nb = document.getElementById('c-notes-block');
+  if (notes) { nb.style.display = 'block'; document.getElementById('c-notes').textContent = notes; }
+  else nb.style.display = 'none';
+}
+
+// ── Print ─────────────────────────────────────
+function printPage() {
+  renderClient();
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('print-active'));
+  document.getElementById('page-client').classList.add('print-active');
+  window.print();
+  document.getElementById('page-client').classList.remove('print-active');
+}
+
+// ── Copy text ─────────────────────────────────
+function copyQuoteText() {
+  renderClient();
+  const name    = document.getElementById('client-name').value || '（未填）';
+  const company = document.getElementById('client-company').value;
+  const project = document.getElementById('project-name').value || '報價專案';
+  const providerName = document.getElementById('provider-name').value;
+  const { oneTime, monthly, annual, firstYear } = calcTotals();
+
+  let lines = [
+    `【報價單】${project}`,
+    `服務提供方：${providerName || '（未填）'}`,
+    `客戶：${name}${company ? ' ' + company : ''}`,
+    `報價日期：${fmtDate(document.getElementById('quote-date').value) || fmtDate(today())}`,
+    ''
+  ];
+
+  if (items.length > 0) {
+    lines.push('項目明細：');
+    items.forEach((it, idx) => {
+      const sub = it.qty * it.unitPrice;
+      const t = typeLabels[it.type];
+      lines.push(`  ${idx+1}. ${it.name || '（未命名）'}　${it.qty} × $${it.unitPrice.toLocaleString()} = $${sub.toLocaleString()}（${t}）`);
+      if (it.desc) lines.push(`     ${it.desc}`);
+    });
+    lines.push('');
+  }
+
+  if (oneTime > 0) lines.push(`一次性費用：$${oneTime.toLocaleString()}`);
+  if (monthly > 0) lines.push(`月費：$${monthly.toLocaleString()} ／月`);
+  if (annual > 0)  lines.push(`年費：$${annual.toLocaleString()} ／年`);
+  lines.push(`首年總計：$${firstYear.toLocaleString()}`);
+
+  const notes = document.getElementById('notes').value;
+  if (notes) { lines.push(''); lines.push('備註：'); lines.push(notes); }
+
+  navigator.clipboard.writeText(lines.join('\n'))
+    .then(() => showToast('✓ 已複製到剪貼簿'))
+    .catch(() => showToast('複製失敗，請手動選取'));
+}
+
+// ── Reset ─────────────────────────────────────
+function resetAll() {
+  if (!confirm('確定要重設所有內容嗎？此操作無法復原。')) return;
+  ['client-name','client-company','client-email','client-phone',
+   'project-name','quote-expiry','project-deadline','notes',
+   'provider-name','provider-contact','provider-phone','provider-email'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('quote-date').value = today();
+  const exp = new Date(); exp.setDate(exp.getDate() + 30);
+  document.getElementById('quote-expiry').value = exp.toISOString().split('T')[0];
+
+  items = [];
+  nextId = 1;
+  renderItems();
+  updateTotal();
+  showToast('已重設所有內容');
+}
+
+// ── Init ──────────────────────────────────────
+document.getElementById('quote-date').value = today();
+const exp = new Date(); exp.setDate(exp.getDate() + 30);
+document.getElementById('quote-expiry').value = exp.toISOString().split('T')[0];
+renderItems();
+updateTotal();
+</script>
+</body>
+</html>
